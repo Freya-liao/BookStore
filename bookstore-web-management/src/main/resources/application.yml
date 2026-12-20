@@ -21,12 +21,7 @@ mybatis:
         #开启了驼峰命名开关
         map-underscore-to-camel-case: true
   mapper-locations: classpath:mapper/**/*.xml
-  global-config:
-         db-config:
-           id-type: auto
-           logic-delete-field: isDeleted       # 对应 Book 实体的 isDeleted 字段
-           logic-delete-value: 1               # 删除后的值
-           logic-not-delete-value: 0           # 正常的值
+  
 bookstore:
   jwt-secret: bookstore-secret-2024
   jwt-expire: 604800
