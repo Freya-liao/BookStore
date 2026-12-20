@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.UserMapper">
+    <insert id="insert" parameterType="com.gdou.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `user` (
+        id,
+        username,
+        password,
+        nickname,
+        image,
+        role,
+        create_time
+        ) VALUES (
+        #{id},
+        #{username},
+        #{password},
+        #{nickname},
+        #{image},
+        #{role},
+        #{createTime}
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.User">
+        UPDATE `user`
+        <set>
+            <if test="username != null">
+                username = #{username},
+            </if>
+            <if test="password != null">
+                password = #{password},
+            </if>
+            <if test="nickname != null">
+                nickname = #{nickname},
+            </if>
+            <if test="image != null">
+                image = #{image},
+            </if>
+            <if test="role != null">
+                role = #{role},
+            </if>
+            <if test="createTime != null">
+                create_time = #{createTime},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `user` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.User">
+        SELECT * FROM `user` WHERE id = #{id}
+    </select>
+
+    <select id="selectByUsername" resultType="com.gdou.entity.User">
+        SELECT * FROM `user` WHERE username = #{username}
+    </select>
+    <select id="countByUsername" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `user` WHERE username = #{username}
+    </select>
+    <select id="selectUserList" resultType="com.gdou.entity.User">
+        SELECT * FROM `user` ORDER BY create_time DESC, id DESC
+    </select>
+    <select id="countUserList" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `user`
+    </select>
+
+</mapper>

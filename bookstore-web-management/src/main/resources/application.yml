@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: bookstore-web-management
+  #配置数据库的连接
+  datasource:
+    url: jdbc:mysql://localhost:3306/bookstore
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD:}
+
+servlet:
+  multipart: {
+    #最大单个文件大小
+    max-file-size: 10MB,
+    #最大请求文件大小（包括所有文件和表单数据）
+    max-request-size: 20MB }
+    #Mybatis的相关配置
+mybatis:
+  configuration:
+        log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+        #开启了驼峰命名开关
+        map-underscore-to-camel-case: true
+  mapper-locations: classpath:mapper/**/*.xml
+  global-config:
+         db-config:
+           id-type: auto
+           logic-delete-field: isDeleted       # 对应 Book 实体的 isDeleted 字段
+           logic-delete-value: 1               # 删除后的值
+           logic-not-delete-value: 0           # 正常的值
+bookstore:
+  jwt-secret: bookstore-secret-2024
+  jwt-expire: 604800
+  upload-path: D:/images/
+  mapper-locations: classpath:mapper/*.xml
+
+aliyun:
+   oss:
+       region: ${OSS_REGION}
+       access-key-id: ${OSS_ACCESS_KEY_ID}
+       access-key-secret: ${OSS_ACCESS_KEY_SECRET}
+       bucket-name: ${OSS_BUCKET_NAME}
+       url-prefix: ${OSS_URL_PREFIX}
+
+logging:
+  level:
+    com.bookstore: debug
+
+pagehelper:
+      helper-dialect: mysql
+      reasonable: true
+      support-methods-arguments: true
+      params: count=countSql
+
+

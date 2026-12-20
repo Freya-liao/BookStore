@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.CommentMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Comment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `comment` (
+        id,
+        user_id,
+        book_id,
+        content,
+        create_time
+        ) VALUES (
+        #{id},
+        #{userId},
+        #{bookId},
+        #{content},
+        COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Comment">
+        UPDATE `comment`
+        <set>
+            <if test="userId != null">
+                user_id = #{userId},
+            </if>
+            <if test="bookId != null">
+                book_id = #{bookId},
+            </if>
+            <if test="content != null">
+                content = #{content},
+            </if>
+            <if test="createTime != null">
+                create_time = #{createTime},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `comment` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Comment">
+        SELECT * FROM `comment` WHERE id = #{id}
+    </select>
+
+    <select id="selectCommentVO" resultType="com.gdou.vo.CommentVO">
+        SELECT cm.id, cm.user_id AS userId, u.nickname, u.image AS userImage,
+        cm.book_id AS bookId, cm.content, cm.create_time AS createTime
+        FROM `comment` cm
+        LEFT JOIN `user` u ON cm.user_id = u.id
+        WHERE cm.book_id = #{bookId}
+        ORDER BY cm.create_time DESC, cm.id DESC
+    </select>
+    <select id="countByBookId" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM `comment` WHERE book_id = #{bookId}
+    </select>
+    <select id="selectAdminList" resultType="com.gdou.entity.Comment">
+        SELECT * FROM `comment` ORDER BY create_time DESC, id DESC
+    </select>
+    <select id="countAdminList" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `comment`
+    </select>
+
+</mapper>

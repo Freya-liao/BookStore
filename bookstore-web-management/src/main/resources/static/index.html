@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>啊嘉书屋 - 在线图书商城</title>
+    <!-- 第三方库（CDN，需联网） -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/vue/3.4.21/vue.global.prod.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/axios/1.6.8/axios.min.js"></script>
+    <!-- 本地样式 -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <!-- 顶部导航 -->
+    <header>
+        <div class="nav">
+            <div class="logo">啊嘉书屋</div>
+            <div class="nav-links">
+                <button :class="{active: view==='home'}" @click="go('home')">首页</button>
+                <button :class="{active: view==='cart'}" @click="go('cart')">购物车 <span v-if="cartCount" class="tag tag-red">{{ cartCount }}</span></button>
+                <button :class="{active: view==='orders'}" @click="go('orders')" v-if="token">我的订单</button>
+                <button :class="{active: view==='address'}" @click="go('address')" v-if="token">收货地址</button>
+                <button :class="{active: view==='profile'}" @click="go('profile')" v-if="token">个人中心</button>
+                <button :class="{active: view==='admin'}" @click="go('admin')" v-if="isAdmin">管理后台</button>
+            </div>
+            <div class="search-box">
+                <input v-model="query.keyword" @keyup.enter="loadBooks" placeholder="搜索书名或作者">
+                <button class="btn" @click="loadBooks">搜索</button>
+            </div>
+            <div class="user-area" v-if="token">
+                <img class="avatar" :src="user.image || defaultAvatar" alt="头像">
+                <span>{{ user.nickname || user.username }}</span>
+                <button class="btn btn-sm btn-gray" @click="logout">退出</button>
+            </div>
+            <div class="user-area" v-else>
+                <button class="btn btn-sm btn-plain" @click="showLogin=true">登录</button>
+                <button class="btn btn-sm" @click="showRegister=true">注册</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- ========== 首页 ========== -->
+        <section v-if="view==='home'">
+            <div class="page-title">发现好书</div>
+            <div class="toolbar">
+                <button class="chip" :class="{active: !query.categoryId}" @click="filterCategory(null)">全部</button>
+                <button class="chip" v-for="c in categories" :key="c.id" :class="{active: query.categoryId===c.id}" @click="filterCategory(c.id)">{{ c.categoryName }}</button>
+                <span style="flex:1"></span>
+                <select v-model="query.sort" @change="loadBooks" style="width:150px">
+                    <option value="new">最新上架</option>
+                    <option value="hot">销量优先</option>
+                    <option value="price_asc">价格从低到高</option>
+                    <option value="price_desc">价格从高到低</option>
+                </select>
+            </div>
+            <div class="book-grid" v-if="books.length">
+                <div class="book-card" v-for="b in books" :key="b.id" @click="openDetail(b.id)">
+                    <img :src="b.cover" :alt="b.bookName" @error="imgErr">
+                    <div class="book-info">
+                        <div class="book-name">{{ b.bookName }}</div>
+                        <div class="book-author">{{ b.author }} · {{ b.categoryName }}</div>
+                        <div class="book-price">¥{{ b.price }}</div>
+                        <div class="book-meta">销量 {{ b.sales }} · 库存 {{ b.stock }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="empty" v-else>没有找到相关图书</div>
+            <div class="pager" v-if="pages>1">
+                <button :disabled="query.current<=1" @click="changePage(query.current-1)">上一页</button>
+                <span>第 {{ query.current }} / {{ pages }} 页，共 {{ total }} 本</span>
+                <button :disabled="query.current>=pages" @click="changePage(query.current+1)">下一页</button>
+            </div>
+        </section>
+
+        <!-- ========== 购物车 ========== -->
+        <section v-if="view==='cart'">
+            <div class="page-title">我的购物车</div>
+            <div class="card" v-if="cart.length">
+                <table>
+                    <thead><tr><th style="width:40px">选</th><th>图书</th><th>单价</th><th>数量</th><th>小计</th><th>操作</th></tr></thead>
+                    <tbody>
+                    <tr v-for="item in cart" :key="item.id">
+                        <td><input type="checkbox" v-model="item.selected" :true-value="1" :false-value="0" @change="updateCart(item)"></td>
+                        <td><img class="thumb" :src="item.cover" @error="imgErr"> {{ item.bookName }}</td>
+                        <td>¥{{ item.price }}</td>
+                        <td><input type="number" min="1" :value="item.quantity" style="width:70px" @change="changeQty(item, $event)"></td>
+                        <td style="color:#e64340;font-weight:bold">¥{{ item.subtotal }}</td>
+                        <td><button class="btn btn-sm btn-danger" @click="removeCart(item.bookId)">删除</button></td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div style="display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:18px">
+                    <span>已选合计：<b class="checkout-sum">¥{{ cartTotal }}</b></span>
+                    <button class="btn" @click="openCheckout">去结算</button>
+                </div>
+            </div>
+            <div class="empty" v-else>购物车还是空的，去首页看看书吧</div>
+        </section>
+
+        <!-- ========== 收货地址 ========== -->
+        <section v-if="view==='address'">
+            <div class="page-title">收货地址
+                <button class="btn btn-sm" style="float:right" @click="openAddrForm(null)">+ 新增地址</button>
+            </div>
+            <div class="addr-list" v-if="addresses.length">
+                <div class="addr-card" :class="{'is-default': a.isDefault===1}" v-for="a in addresses" :key="a.id">
+                    <div class="addr-line">
+                        <b>{{ a.receiverName }}</b>
+                        <span class="addr-phone">{{ a.receiverPhone }}</span>
+                        <span class="tag-default" v-if="a.isDefault===1">默认</span>
+                    </div>
+                    <div class="addr-detail">{{ a.detailAddress }}</div>
+                    <div class="addr-ops">
+                        <button class="btn btn-sm btn-plain" v-if="a.isDefault!==1" @click="setDefaultAddr(a.id)">设为默认</button>
+                        <button class="btn btn-sm btn-blue" @click="openAddrForm(a)">编辑</button>
+                        <button class="btn btn-sm btn-gray" @click="deleteAddr(a.id)">删除</button>
+                    </div>
+                </div>
+            </div>
+            <div class="empty" v-else>还没有收货地址，点右上角「新增地址」添加一个</div>
+        </section>
+
+        <!-- ========== 我的订单 ========== -->
+        <section v-if="view==='orders'">
+            <div class="page-title">我的订单</div>
+            <div class="toolbar">
+                <button class="chip" :class="{active: orderStatus===null}" @click="loadOrders(null)">全部</button>
+                <button class="chip" v-for="s in orderStatuses" :key="s.val" :class="{active: orderStatus===s.val}" @click="loadOrders(s.val)">{{ s.text }}</button>
+            </div>
+            <div class="card" v-for="o in orders" :key="o.id">
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px">
+                    <span class="muted">订单号：{{ o.orderNo }} · {{ o.createTime }}</span>
+                    <span class="tag" :class="o.status===3?'tag-green':(o.status===4?'':'tag-orange')">{{ o.statusText }}</span>
+                </div>
+                <div v-for="it in o.items" :key="it.id" style="display:flex;align-items:center;gap:12px;padding:6px 0">
+                    <img class="thumb" :src="it.bookCover" @error="imgErr">
+                    <span style="flex:1">{{ it.bookName }}</span>
+                    <span class="muted">¥{{ it.unitPrice }} × {{ it.quantity }}</span>
+                </div>
+                <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px">
+                    <span>合计 <b style="color:#e64340;font-size:18px">¥{{ o.totalAmount }}</b></span>
+                    <button class="btn btn-sm" v-if="o.status===0" @click="payOrder(o.id)">立即支付</button>
+                    <button class="btn btn-sm btn-gray" v-if="o.status===0" @click="cancelOrder(o.id)">取消</button>
+                    <button class="btn btn-sm btn-green" v-if="o.status===2" @click="finishOrder(o.id)">确认收货</button>
+                </div>
+            </div>
+            <div class="empty" v-if="!orders.length">暂无订单</div>
+        </section>
+
+        <!-- ========== 个人中心 ========== -->
+        <section v-if="view==='profile'">
+            <div class="page-title">个人中心</div>
+            <div class="card" style="display:flex;gap:24px;align-items:center">
+                <div>
+                    <img class="avatar avatar-lg" :src="user.image || defaultAvatar" @error="imgErr" alt="头像">
+                    <div style="margin-top:8px;text-align:center">
+                        <label class="btn btn-sm btn-gray" style="display:inline-block">上传头像
+                            <input type="file" accept="image/*" style="display:none" @change="uploadAvatar">
+                        </label>
+                    </div>
+                </div>
+                <div style="flex:1">
+                    <div class="form-row"><label>用户名</label><span>{{ user.username }}</span></div>
+                    <div class="form-row"><label>昵称</label><input v-model="profileForm.nickname" style="max-width:260px"></div>
+                    <div class="form-row"><label>角色</label><span class="tag" :class="isAdmin?'tag-red':''">{{ isAdmin?'管理员':'普通用户' }}</span></div>
+                    <button class="btn btn-blue" @click="saveProfile">保存资料</button>
+                </div>
+            </div>
+            <div class="page-title" style="font-size:18px;margin-top:20px">我的收藏</div>
+            <div class="book-grid" v-if="favorites.length">
+                <div class="book-card" v-for="b in favorites" :key="b.id" @click="openDetail(b.id)">
+                    <img :src="b.cover" @error="imgErr"><div class="book-info">
+                    <div class="book-name">{{ b.bookName }}</div><div class="book-author">{{ b.author }}</div>
+                    <div class="book-price">¥{{ b.price }}</div></div>
+                </div>
+            </div>
+            <div class="empty" v-else style="padding:20px">还没有收藏图书</div>
+        </section>
+
+        <!-- ========== 管理后台 ========== -->
+        <section v-if="view==='admin'">
+            <div class="page-title">管理后台</div>
+            <div class="stat-grid">
+                <div class="stat"><div class="num">{{ stats.bookCount||0 }}</div><div class="label">图书总数</div></div>
+                <div class="stat"><div class="num">{{ stats.userCount||0 }}</div><div class="label">注册用户</div></div>
+                <div class="stat"><div class="num">{{ stats.orderCount||0 }}</div><div class="label">订单总数</div></div>
+                <div class="stat"><div class="num">{{ stats.commentCount||0 }}</div><div class="label">评论总数</div></div>
+                <div class="stat"><div class="num">¥{{ stats.salesAmount||0 }}</div><div class="label">销售总额</div></div>
+            </div>
+            <div class="tabs">
+                <button class="chip" :class="{active: adminTab==='book'}" @click="switchAdminTab('book')">图书管理</button>
+                <button class="chip" :class="{active: adminTab==='order'}" @click="switchAdminTab('order')">订单管理</button>
+                <button class="chip" :class="{active: adminTab==='comment'}" @click="switchAdminTab('comment')">评论管理</button>
+            </div>
+
+            <!-- 图书管理 -->
+            <div class="card" v-if="adminTab==='book'">
+                <div style="display:flex;justify-content:space-between;margin-bottom:14px">
+                    <div class="toolbar" style="margin:0">
+                        <input v-model="adminQuery.keyword" placeholder="书名/作者" style="width:180px">
+                        <button class="btn btn-sm btn-blue" @click="loadAdminBooks">查询</button>
+                    </div>
+                    <button class="btn btn-sm" @click="openBookForm()">+ 新增图书</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>图书</th><th>分类</th><th>价格</th><th>库存</th><th>销量</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody>
+                    <tr v-for="b in adminBooks" :key="b.id">
+                        <td>{{ b.id }}</td>
+                        <td><img class="thumb" :src="b.cover" @error="imgErr"> {{ b.bookName }}</td>
+                        <td>{{ b.categoryName }}</td><td>¥{{ b.price }}</td><td>{{ b.stock }}</td><td>{{ b.sales }}</td>
+                        <td><span class="tag" :class="b.status===1?'tag-green':''">{{ b.status===1?'上架':'下架' }}</span></td>
+                        <td><div class="row-actions">
+                            <button class="btn btn-sm btn-blue" @click="openBookForm(b)">编辑</button>
+                            <button class="btn btn-sm btn-gray" @click="toggleBookStatus(b.id)">{{ b.status===1?'下架':'上架' }}</button>
+                            <button class="btn btn-sm btn-danger" @click="deleteBook(b.id)">删除</button>
+                        </div></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 订单管理 -->
+            <div class="card" v-if="adminTab==='order'">
+                <table>
+                    <thead><tr><th>订单号</th><th>用户</th><th>金额</th><th>状态</th><th>收货人</th><th>操作</th></tr></thead>
+                    <tbody>
+                    <tr v-for="o in adminOrders" :key="o.id">
+                        <td>{{ o.orderNo }}</td><td>{{ o.userId }}</td><td>¥{{ o.totalAmount }}</td>
+                        <td><span class="tag tag-orange">{{ o.statusText }}</span></td>
+                        <td>{{ o.receiverName }} {{ o.receiverPhone }}</td>
+                        <td><div class="row-actions">
+                            <button class="btn btn-sm btn-green" v-if="o.status===1" @click="adminDeliver(o.id)">发货</button>
+                            <button class="btn btn-sm btn-blue" v-if="o.status===2" @click="adminFinish(o.id)">完成</button>
+                            <button class="btn btn-sm btn-danger" @click="adminDeleteOrder(o.id)">删除</button>
+                        </div></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 评论管理 -->
+            <div class="card" v-if="adminTab==='comment'">
+                <table>
+                    <thead><tr><th>ID</th><th>用户</th><th>图书ID</th><th>内容</th><th>时间</th><th>操作</th></tr></thead>
+                    <tbody>
+                    <tr v-for="c in adminComments" :key="c.id">
+                        <td>{{ c.id }}</td><td>{{ c.nickname }}</td><td>{{ c.bookId }}</td>
+                        <td>{{ c.content }}</td><td class="muted">{{ c.createTime }}</td>
+                        <td><button class="btn btn-sm btn-danger" @click="adminDeleteComment(c.id)">删除</button></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========== 图书详情弹窗 ========== -->
+    <div class="mask" v-if="detailBook" @click.self="detailBook=null">
+        <div class="modal modal-wide">
+            <button class="modal-close" @click="detailBook=null">×</button>
+            <div class="detail-top">
+                <img :src="detailBook.cover" @error="imgErr">
+                <div class="detail-info">
+                    <h2>{{ detailBook.bookName }}</h2>
+                    <div class="muted">{{ detailBook.author }} · {{ detailBook.categoryName || '未分类' }} · 上架于 {{ detailBook.createTime }}</div>
+                    <div class="detail-price">¥{{ detailBook.price }}</div>
+                    <div class="muted">销量 {{ detailBook.sales }} · 库存 {{ detailBook.stock }} · 收藏 {{ detailBook.favoriteCount }} · 评论 {{ detailBook.commentCount }}</div>
+                    <div style="display:flex;gap:10px;margin-top:20px">
+                        <button class="btn" @click="addToCart(detailBook)">加入购物车</button>
+                        <button class="btn btn-plain" @click="toggleFav(detailBook.id)">{{ isFav?'取消收藏':'收藏这本书' }}</button>
+                    </div>
+                    <div class="detail-desc"><b>内容简介：</b><br>{{ detailBook.description }}</div>
+                </div>
+            </div>
+            <div style="margin-top:24px">
+                <h3 style="font-size:17px;margin-bottom:10px">读者评论</h3>
+                <div v-if="token" style="display:flex;gap:8px;margin-bottom:14px">
+                    <input v-model="commentText" placeholder="说点什么吧..." style="flex:1" maxlength="500">
+                    <button class="btn btn-sm btn-blue" @click="postComment">发表评论</button>
+                </div>
+                <div class="comment-item" v-for="c in comments" :key="c.id">
+                    <div class="comment-head"><img class="avatar" style="width:26px;height:26px" :src="c.userImage||defaultAvatar" @error="imgErr">
+                        <b>{{ c.nickname || '匿名读者' }}</b><span>{{ c.createTime }}</span></div>
+                    <div class="comment-content">{{ c.content }}</div>
+                </div>
+                <div class="muted" v-if="!comments.length" style="padding:14px 0">还没有评论，来说第一句吧</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 登录弹窗 ========== -->
+    <div class="mask" v-if="showLogin" @click.self="showLogin=false">
+        <div class="modal" style="max-width:400px">
+            <button class="modal-close" @click="showLogin=false">×</button>
+            <h3>用户登录</h3>
+            <div class="form-row"><label>用户名</label><input v-model="loginForm.username" placeholder="请输入用户名"></div>
+            <div class="form-row"><label>密码</label><input v-model="loginForm.password" type="password" placeholder="请输入密码" @keyup.enter="doLogin"></div>
+            <div class="modal-footer"><button class="btn btn-gray" @click="showLogin=false">取消</button><button class="btn" @click="doLogin">登录</button></div>
+            <div class="muted" style="margin-top:12px;text-align:center">演示账号：user01 / 123456，admin / 123456</div>
+        </div>
+    </div>
+
+    <!-- ========== 注册弹窗 ========== -->
+    <div class="mask" v-if="showRegister" @click.self="showRegister=false">
+        <div class="modal" style="max-width:400px">
+            <button class="modal-close" @click="showRegister=false">×</button>
+            <h3>用户注册</h3>
+            <div class="form-row"><label>用户名</label><input v-model="registerForm.username" placeholder="2-50 个字符"></div>
+            <div class="form-row"><label>密码</label><input v-model="registerForm.password" type="password" placeholder="至少 6 位"></div>
+            <div class="form-row"><label>昵称</label><input v-model="registerForm.nickname" placeholder="选填"></div>
+            <div class="modal-footer"><button class="btn btn-gray" @click="showRegister=false">取消</button><button class="btn" @click="doRegister">注册</button></div>
+        </div>
+    </div>
+
+    <!-- ========== 收货地址表单弹窗（新增 / 编辑共用） ========== -->
+    <div class="mask" v-if="showAddressForm" @click.self="showAddressForm=false">
+        <div class="modal" style="max-width:460px">
+            <button class="modal-close" @click="showAddressForm=false">×</button>
+            <h3>{{ addressForm.id ? '编辑地址' : '新增地址' }}</h3>
+            <div class="form-row"><label>收货人姓名</label><input v-model="addressForm.receiverName" placeholder="请输入收货人姓名"></div>
+            <div class="form-row"><label>收货人电话</label><input v-model="addressForm.receiverPhone" placeholder="请输入收货人电话"></div>
+            <div class="form-row"><label>详细地址</label><input v-model="addressForm.detailAddress" placeholder="请输入详细地址"></div>
+            <div class="form-row" style="justify-content:flex-start">
+                <label style="width:auto;text-align:left"><input type="checkbox" v-model="addressForm.isDefault" style="width:auto"> 设为默认地址</label>
+            </div>
+            <div class="modal-footer"><button class="btn btn-gray" @click="showAddressForm=false">取消</button><button class="btn btn-blue" @click="saveAddress">保存</button></div>
+        </div>
+    </div>
+
+    <!-- ========== 结算弹窗 ========== -->
+    <div class="mask" v-if="showCheckout" @click.self="showCheckout=false">
+        <div class="modal" style="max-width:500px">
+            <button class="modal-close" @click="showCheckout=false">×</button>
+            <h3>确认订单</h3>
+            <div class="form-row"><label>收货地址</label>
+                <select v-model="checkoutAddressId" style="flex:1">
+                    <option v-for="a in addresses" :key="a.id" :value="a.id">{{ a.receiverName }} {{ a.receiverPhone }} — {{ a.detailAddress }}</option>
+                </select>
+            </div>
+            <div v-if="!addresses.length" class="muted" style="color:#e64340">请先在「收货地址」页面添加地址</div>
+            <div class="muted" style="margin-top:10px">将结算购物车中所有勾选的商品，下单后从库存中扣减。</div>
+            <div class="modal-footer"><button class="btn btn-gray" @click="showCheckout=false">取消</button><button class="btn" @click="doCheckout">提交订单</button></div>
+        </div>
+    </div>
+
+    <!-- ========== 图书表单弹窗（管理端） ========== -->
+    <div class="mask" v-if="showBookForm" @click.self="showBookForm=false">
+        <div class="modal" style="max-width:560px">
+            <button class="modal-close" @click="showBookForm=false">×</button>
+            <h3>{{ bookForm.id?'编辑图书':'新增图书' }}</h3>
+            <div class="form-row"><label>书名</label><input v-model="bookForm.bookName"></div>
+            <div class="form-row"><label>作者</label><input v-model="bookForm.author"></div>
+            <div class="form-row"><label>价格</label><input v-model.number="bookForm.price" type="number" step="0.01"></div>
+            <div class="form-row"><label>库存</label><input v-model.number="bookForm.stock" type="number"></div>
+            <div class="form-row"><label>分类</label><select v-model.number="bookForm.categoryId">
+                <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.categoryName }}</option></select></div>
+            <div class="form-row"><label>封面URL</label><input v-model="bookForm.cover" placeholder="可上传图片后填入返回的URL"></div>
+            <div class="form-row"><label>封面上传</label><input type="file" accept="image/*" @change="uploadBookCover"></div>
+            <div class="form-row"><label>简介</label><textarea v-model="bookForm.description" rows="3"></textarea></div>
+            <div class="form-row"><label>状态</label><select v-model.number="bookForm.status">
+                <option :value="1">上架</option><option :value="0">下架</option></select></div>
+            <div class="modal-footer"><button class="btn btn-gray" @click="showBookForm=false">取消</button><button class="btn btn-blue" @click="saveBook">保存</button></div>
+        </div>
+    </div>
+
+    <div class="toast" v-if="toastMsg">{{ toastMsg }}</div>
+</div>
+
+<!-- 业务逻辑（本地 JS 文件） -->
+<script src="app.js"></script>
+</body>
+</html>

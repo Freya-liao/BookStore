@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.OrdersMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Orders" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `orders` (
+        id,
+        order_no,
+        user_id,
+        total_amount,
+        status,
+        address_id,
+        receiver_name,
+        receiver_phone,
+        receiver_address,
+        create_time,
+        pay_time
+        ) VALUES (
+        #{id},
+        #{orderNo},
+        #{userId},
+        #{totalAmount},
+        #{status},
+        #{addressId},
+        #{receiverName},
+        #{receiverPhone},
+        #{receiverAddress},
+        COALESCE(#{createTime}, NOW()),
+        #{payTime}
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Orders">
+        UPDATE `orders`
+        <set>
+            <if test="orderNo != null">
+                order_no = #{orderNo},
+            </if>
+            <if test="userId != null">
+                user_id = #{userId},
+            </if>
+            <if test="totalAmount != null">
+                total_amount = #{totalAmount},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="addressId != null">
+                address_id = #{addressId},
+            </if>
+            <if test="receiverName != null">
+                receiver_name = #{receiverName},
+            </if>
+            <if test="receiverPhone != null">
+                receiver_phone = #{receiverPhone},
+            </if>
+            <if test="receiverAddress != null">
+                receiver_address = #{receiverAddress},
+            </if>
+            <if test="createTime != null">
+                create_time = #{createTime},
+            </if>
+            <if test="payTime != null">
+                pay_time = #{payTime},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `orders` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Orders">
+        SELECT * FROM `orders` WHERE id = #{id}
+    </select>
+
+    <sql id="statusWhere">
+        <if test="status != null">AND status = #{status}</if>
+    </sql>
+    <select id="selectMyOrders" resultType="com.gdou.entity.Orders">
+        SELECT * FROM `orders` WHERE user_id = #{userId}
+        <include refid="statusWhere"/>
+        ORDER BY create_time DESC, id DESC
+    </select>
+    <select id="countMyOrders" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `orders` WHERE user_id = #{userId}
+        <include refid="statusWhere"/>
+    </select>
+    <select id="selectAllOrders" resultType="com.gdou.entity.Orders">
+        SELECT * FROM `orders` WHERE 1 = 1
+        <include refid="statusWhere"/>
+        ORDER BY create_time DESC, id DESC
+    </select>
+    <select id="countAllOrders" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `orders` WHERE 1 = 1
+        <include refid="statusWhere"/>
+    </select>
+    <select id="sumSales" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(total_amount), 0) FROM `orders` WHERE status != 4
+    </select>
+
+</mapper>

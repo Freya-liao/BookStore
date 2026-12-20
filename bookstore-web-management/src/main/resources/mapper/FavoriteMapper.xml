@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.FavoriteMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Favorite" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `favorite` (
+        id,
+        user_id,
+        book_id,
+        create_time
+        ) VALUES (
+        #{ id },
+        #{ userId },
+        #{ bookId },
+        COALESCE(#{ createTime }, NOW())
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Favorite">
+        UPDATE `favorite`
+        <set>
+            <if test="userId != null">
+                user_id = #{ userId },
+            </if>
+            <if test="bookId != null">
+                book_id = #{ bookId },
+            </if>
+            <if test="createTime != null">
+                create_time = #{ createTime },
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `favorite` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Favorite">
+        SELECT * FROM `favorite` WHERE id = #{id}
+    </select>
+
+    <select id="selectByUserAndBook" resultType="com.gdou.entity.Favorite">
+        SELECT * FROM `favorite` WHERE user_id = #{userId} AND book_id = #{bookId}
+    </select>
+    <select id="countByUserAndBook" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `favorite` WHERE user_id = #{userId} AND book_id = #{bookId}
+    </select>
+    <select id="countByBookId" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM `favorite` WHERE book_id = #{bookId}
+    </select>
+    <select id="selectFavoriteBooks" resultType="com.gdou.vo.BookVO">
+        SELECT b.id, b.book_name AS bookName, b.author, b.price, b.stock, b.sales,
+        b.cover, b.description, b.category_id AS categoryId,
+        c.category_name AS categoryName, b.status, b.create_time AS createTime
+        FROM `favorite` f
+        INNER JOIN `book` b ON f.book_id = b.id
+        LEFT JOIN `category` c ON b.category_id = c.id
+        WHERE f.user_id = #{userId} AND b.is_deleted = 0
+        ORDER BY f.create_time DESC, f.id DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.CategoryMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Category" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `category` (
+        id,
+        category_name,
+        sort_order,
+        create_time
+        ) VALUES (
+        #{ id },
+        #{ categoryName },
+        #{ sortOrder },
+        COALESCE(#{ createTime }, NOW())
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Category">
+        UPDATE `category`
+        <set>
+            <if test="categoryName != null">
+                category_name = #{ categoryName },
+            </if>
+            <if test="sortOrder != null">
+                sort_order = #{ sortOrder },
+            </if>
+            <if test="createTime != null">
+                create_time = #{ createTime },
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `category` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Category">
+        SELECT * FROM `category` WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultType="com.gdou.entity.Category">
+        SELECT * FROM `category` ORDER BY sort_order ASC, id ASC
+    </select>
+
+</mapper>

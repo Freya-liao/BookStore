@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.CartMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Cart" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `cart` (
+        id,
+        user_id,
+        book_id,
+        quantity,
+        price,
+        selected,
+        create_time
+        ) VALUES (
+        #{ id },
+        #{ userId },
+        #{ bookId },
+        #{ quantity },
+        #{ price },
+        #{ selected },
+        COALESCE(#{ createTime }, NOW())
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Cart">
+        UPDATE `cart`
+        <set>
+            <if test="userId != null">
+                user_id = #{ userId },
+            </if>
+            <if test="bookId != null">
+                book_id = #{ bookId },
+            </if>
+            <if test="quantity != null">
+                quantity = #{ quantity },
+            </if>
+            <if test="price != null">
+                price = #{ price },
+            </if>
+            <if test="selected != null">
+                selected = #{ selected },
+            </if>
+            <if test="createTime != null">
+                create_time = #{ createTime },
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM `cart` WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Cart">
+        SELECT * FROM `cart` WHERE id = #{id}
+    </select>
+
+    <select id="selectByUserAndBook" resultType="com.gdou.entity.Cart">
+        SELECT * FROM `cart` WHERE user_id = #{userId} AND book_id = #{bookId}
+    </select>
+    <delete id="deleteByUserAndBook">
+        DELETE FROM `cart` WHERE user_id = #{userId} AND book_id = #{bookId}
+    </delete>
+    <delete id="deleteByUserAndBookIds">
+        DELETE FROM `cart` WHERE user_id = #{userId} AND book_id IN
+        <foreach collection="bookIds" item="bookId" open="(" separator="," close=")">#{bookId}</foreach>
+    </delete>
+    <delete id="deleteByUserId">
+        DELETE FROM `cart` WHERE user_id = #{userId}
+    </delete>
+    <select id="countByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `cart` WHERE user_id = #{userId}
+    </select>
+    <select id="selectCartVO" resultType="com.gdou.vo.CartVO">
+        SELECT cart.id, cart.user_id AS userId, cart.book_id AS bookId,
+        b.book_name AS bookName, b.author, b.cover, cart.price,
+        cart.quantity, cart.selected, cart.price * cart.quantity AS subtotal
+        FROM `cart` cart
+        LEFT JOIN `book` b ON cart.book_id = b.id
+        WHERE cart.user_id = #{userId}
+        <if test="selected != null">AND cart.selected = #{selected}</if>
+        ORDER BY cart.create_time DESC, cart.id DESC
+    </select>
+
+</mapper>

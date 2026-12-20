@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gdou.mapper.BookMapper">
+    <insert id="insert" parameterType="com.gdou.entity.Book" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `book` (
+        id,
+        book_name,
+        author,
+        price,
+        stock,
+        sales,
+        cover,
+        description,
+        category_id,
+        status,
+        is_deleted,
+        create_time
+        ) VALUES (
+        #{id},
+        #{bookName},
+        #{author},
+        #{price},
+        #{stock},
+        #{sales},
+        #{cover},
+        #{description},
+        #{categoryId},
+        #{status},
+        #{isDeleted},
+        COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.gdou.entity.Book">
+        UPDATE `book`
+        <set>
+            <if test="bookName != null">
+                book_name = #{bookName},
+            </if>
+            <if test="author != null">
+                author = #{author},
+            </if>
+            <if test="price != null">
+                price = #{price},
+            </if>
+            <if test="stock != null">
+                stock = #{stock},
+            </if>
+            <if test="sales != null">
+                sales = #{sales},
+            </if>
+            <if test="cover != null">
+                cover = #{cover},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            <if test="categoryId != null">
+                category_id = #{categoryId},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="isDeleted != null">
+                is_deleted = #{isDeleted},
+            </if>
+            <if test="createTime != null">
+                create_time = #{createTime},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        UPDATE `book` SET is_deleted = 1 WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.gdou.entity.Book">
+        SELECT * FROM `book` WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="countByCategoryId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `book` WHERE category_id = #{categoryId} AND is_deleted = 0
+    </select>
+
+    <sql id="bookVOColumns">
+        b.id, b.book_name AS bookName, b.author, b.price, b.stock, b.sales,
+        b.cover, b.description, b.category_id AS categoryId,
+        c.category_name AS categoryName, b.status, b.create_time AS createTime
+    </sql>
+
+<!--    <select id="selectBookPage" resultType="com.gdou.vo.BookVO">-->
+<!--        SELECT <include refid="bookVOColumns"/>-->
+<!--        FROM `book` b-->
+<!--        LEFT JOIN `category` c ON b.category_id = c.id-->
+<!--        WHERE b.is_deleted = 0 AND b.status = 1-->
+<!--        <if test="keyword != null and keyword != ''">-->
+<!--            AND (b.book_name LIKE CONCAT('%', #{keyword}, '%') OR b.author LIKE CONCAT('%', #{keyword}, '%'))-->
+<!--        </if>-->
+<!--        <if test="categoryId != null">AND b.category_id = #{categoryId}</if>-->
+<!--        <if test="minPrice != null">AND b.price &gt;= #{minPrice}</if>-->
+<!--        <if test="maxPrice != null">AND b.price &lt;= #{maxPrice}</if>-->
+<!--        <choose>-->
+<!--            <when test="sort == 'hot'">ORDER BY b.sales DESC, b.id DESC</when>-->
+<!--            <when test="sort == 'price_asc'">ORDER BY b.price ASC, b.id ASC</when>-->
+<!--            <when test="sort == 'price_desc'">ORDER BY b.price DESC, b.id DESC</when>-->
+<!--            <otherwise>ORDER BY b.create_time DESC, b.id DESC</otherwise>-->
+<!--        </choose>-->
+<!--    </select>-->
+
+    <select id="selectHotBooks" resultType="com.gdou.vo.BookVO">
+        SELECT <include refid="bookVOColumns"/>
+        FROM `book` b
+        LEFT JOIN `category` c ON b.category_id = c.id
+        WHERE b.is_deleted = 0 AND b.status = 1
+        ORDER BY b.sales DESC, b.id DESC
+    </select>
+
+    <sql id="adminWhere">
+        WHERE is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (book_name LIKE CONCAT('%', #{keyword}, '%') OR author LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="categoryId != null">AND category_id = #{categoryId}</if>
+        <if test="status != null">AND status = #{status}</if>
+    </sql>
+    <select id="selectAdminBooks" resultType="com.gdou.entity.Book">
+        SELECT * FROM `book`
+        <include refid="adminWhere"/>
+        ORDER BY create_time DESC, id DESC
+    </select>
+    <select id="countAdminBooks" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `book`
+        <include refid="adminWhere"/>
+    </select>
+
+    <update id="decreaseStock">
+        UPDATE `book` SET stock = stock - #{quantity}, sales = sales + #{quantity}
+        WHERE id = #{bookId} AND is_deleted = 0 AND stock &gt;= #{quantity}
+    </update>
+    <update id="increaseStock">
+        UPDATE `book`
+        SET stock = stock + #{quantity},
+        sales = CASE WHEN sales &gt;= #{quantity} THEN sales - #{quantity} ELSE 0 END
+        WHERE id = #{bookId}
+    </update>
+
+</mapper>
