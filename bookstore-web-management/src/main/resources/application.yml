@@ -8,8 +8,8 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD:}
 
-servlet:
-  multipart: {
+  servlet:
+   multipart: {
     #最大单个文件大小
     max-file-size: 10MB,
     #最大请求文件大小（包括所有文件和表单数据）
