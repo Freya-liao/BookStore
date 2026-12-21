@@ -45,7 +45,8 @@ public class UserServiceImpl implements UserService{
         user.setPassword(DigestUtil.md5Hex(dto.getPassword()));  // 密码存MD5，不存明文
         user.setNickname(dto.getNickname() == null || dto.getNickname().isBlank()
                 ? "未命名用户" : dto.getNickname());             // 昵称没填就给默认值
-        user.setRole("user");                                    // 新用户都是普通角色
+        user.setRole("user");  
+        user.setCreateTime(LocalDateTime.now());
 
         // 3.插入数据库（XML里的insert，useGeneratedKeys 会把自增 id 回填到 user.id）
         userMapper.insert(user);
